@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}字节流解析 - 协议字段字典工具{% endblock %}
+{% block content %}
+<div class="row g-2 mb-3">
+  <div class="col-md-4">
+    <label class="form-label">选择协议配置</label>
+    <select id="config-select" class="form-select"></select>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <label class="form-label">十六进制字符串（可含空格/0x前缀）</label>
+    <textarea id="hex-input" class="form-control" rows="5" placeholder="例如 00 01 02 61 63 63 74 ..."></textarea>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label">或上传二进制文件</label>
+    <input id="file-input" type="file" class="form-control">
+    <div class="small-muted mt-1">若同时提供，优先使用上传的文件。</div>
+  </div>
+</div>
+
+<button id="parse-btn" class="btn btn-primary mb-4">解析</button>
+
+<div id="result-area"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/parse.js') }}"></script>
+{% endblock %}

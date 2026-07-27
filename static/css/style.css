@@ -1,0 +1,30 @@
+.tree-table td, .tree-table th {
+  vertical-align: middle;
+}
+
+.tree-toggle {
+  cursor: pointer;
+  display: inline-block;
+  width: 1.2em;
+  text-align: center;
+  user-select: none;
+}
+
+.tree-row-group > td:first-child {
+  font-weight: 600;
+  background-color: #f5f7fa;
+}
+
+.tree-table input.form-control, .tree-table select.form-select {
+  min-width: 90px;
+}
+
+.section-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.small-muted {
+  color: #6c757d;
+  font-size: 0.85rem;
+}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}编辑协议 - 协议字段字典工具{% endblock %}
+{% block content %}
+<div class="row g-2 mb-3">
+  <div class="col-md-3">
+    <label class="form-label">协议名称</label>
+    <input id="proto-name" class="form-control" placeholder="例如 demo_protocol">
+  </div>
+  <div class="col-md-2">
+    <label class="form-label">版本</label>
+    <input id="proto-version" class="form-control" placeholder="1.0">
+  </div>
+  <div class="col-md-5">
+    <label class="form-label">说明</label>
+    <input id="proto-desc" class="form-control" placeholder="协议描述">
+  </div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button id="add-column-btn" class="btn btn-outline-secondary w-100">添加自定义列</button>
+  </div>
+</div>
+
+<div class="mb-4">
+  <div class="section-title mb-2">
+    自定义类型 (Types)
+    <button id="add-type-btn" class="btn btn-sm btn-outline-primary ms-2">+ 类型</button>
+  </div>
+  <div class="small-muted mb-2">
+    为类型指定固定位数(bits)后，字段可直接引用该类型名、不填长度即可按此位数解析（支持大端/小端）。
+  </div>
+  <div id="types-section" class="table-responsive"></div>
+</div>
+
+<div class="mb-4">
+  <div class="section-title mb-2">报文头 (Header)</div>
+  <div id="header-section" class="table-responsive"></div>
+</div>
+
+<div class="mb-4">
+  <div class="section-title mb-2">报文体 (Body)</div>
+  <div id="body-section" class="table-responsive"></div>
+</div>
+
+<div class="mb-5">
+  <button id="save-btn" class="btn btn-primary">保存</button>
+  <button id="export-btn" class="btn btn-outline-primary">导出 XML</button>
+  <a id="goto-parse-btn" class="btn btn-outline-success" href="#">去解析字节流</a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>var INITIAL_SLUG = {{ slug|tojson }};</script>
+<script src="{{ url_for('static', filename='js/tree_table.js') }}"></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+{% endblock %}

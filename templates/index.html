@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}配置列表 - 协议字段字典工具{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">已保存的协议配置</h4>
+  <div>
+    <label class="btn btn-outline-primary mb-0">
+      上传 XML 新建
+      <input type="file" id="upload-input" accept=".xml" hidden>
+    </label>
+    <a class="btn btn-primary" href="/editor">新建空白协议</a>
+  </div>
+</div>
+<table class="table table-hover align-middle">
+  <thead>
+    <tr>
+      <th>名称</th>
+      <th>说明</th>
+      <th>更新时间</th>
+      <th style="width: 260px;">操作</th>
+    </tr>
+  </thead>
+  <tbody id="config-list-body">
+    <tr><td colspan="4" class="text-muted">加载中...</td></tr>
+  </tbody>
+</table>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/index.js') }}"></script>
+{% endblock %}
