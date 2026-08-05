@@ -610,7 +610,7 @@ def test_bit_field_spanning_bytes_little_endian_roundtrip():
     proto = Protocol(name="p", body=[FieldNode("v", "int", 12, unit="bit", endian="little")])
     result = serialize_stream(proto, {"v": str(0x341)})
     data = bytes.fromhex(result["hex"])
-    assert data == b"\x12\x34"
+    assert data == b"\x10\x34"
     parsed = parse_stream(proto, data)
     assert parsed["body"][0]["value"] == 0x341
 
