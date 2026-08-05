@@ -139,3 +139,17 @@ def test_field_visible_true_omitted_from_xml():
 def test_field_visible_false_from_dict():
     field = FieldNode.from_dict({"name": "a", "type": "int", "length": 1, "visible": False})
     assert field.visible is False
+
+
+def test_trade_msg_demo_config_field_layout():
+    from core import storage
+
+    proto = storage.load_config("trade_msg_demo")
+
+    def total_bits(fields):
+        return sum(f.length if f.unit == "bit" else f.length * 8 for f in fields)
+
+    assert len(proto.header) == 4
+    assert total_bits(proto.header) == 16
+    assert len(proto.body) == 9
+    assert total_bits(proto.body) == 96
