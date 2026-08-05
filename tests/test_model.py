@@ -3,23 +3,27 @@ import pytest
 from core.model import FieldNode, GroupNode, ModelError, Protocol, TypeDef
 
 
-SAMPLE_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
+SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <Protocol name="demo" version="1.0" desc="demo proto">
   <Types>
-    <TypeDef name="u4" base="int" bits="4" desc="4-bit uint"/>
-    <TypeDef name="u16le" base="int" bits="16" endian="little"/>
+    <TypeDef name="acct4" base="string" bits="32" desc="4-byte string"/>
   </Types>
   <Header>
-    <Field name="msgType" type="int" length="2" endian="big" desc="type" owner="teamA"/>
+    <Field name="msgType" type="uint16" label="消息类型" endian="0" owner="teamA">
+      <Desc>
+        <Item key="1" value="login"/>
+        <Item key="2" value="heartbeat"/>
+      </Desc>
+    </Field>
   </Header>
   <Body>
-    <Field name="account" type="string" length="4" desc="acct"/>
+    <Field name="account" type="acct4"/>
     <Group name="items" repeat="ref:itemCount" desc="items">
-      <Field name="code" type="string" length="2"/>
-      <Field name="amt" type="bcd" length="1"/>
+      <Field name="code" type="acct4"/>
+      <Field name="amt" type="uint8"/>
     </Group>
   </Body>
-</Protocol>"""
+</Protocol>""".encode("utf-8")
 
 
 def test_parse_xml_preserves_extra_attrs():
@@ -28,17 +32,22 @@ def test_parse_xml_preserves_extra_attrs():
     header_field = proto.header[0]
     assert isinstance(header_field, FieldNode)
     assert header_field.extra == {"owner": "teamA"}
+    assert header_field.label == "消息类型"
+    assert header_field.endian == 0
+    assert header_field.desc == [
+        {"key": "1", "value": "login"},
+        {"key": "2", "value": "heartbeat"},
+    ]
 
     group = proto.body[1]
     assert isinstance(group, GroupNode)
     assert group.repeat == "ref:itemCount"
     assert len(group.children) == 2
 
-    assert len(proto.types) == 2
-    assert proto.types[0].name == "u4"
-    assert proto.types[0].base == "int"
-    assert proto.types[0].bits == 4
-    assert proto.types[1].endian == "little"
+    assert len(proto.types) == 1
+    assert proto.types[0].name == "acct4"
+    assert proto.types[0].base == "string"
+    assert proto.types[0].bits == 32
 
 
 def test_xml_roundtrip_via_dict():
@@ -50,31 +59,107 @@ def test_xml_roundtrip_via_dict():
     assert proto3.to_dict() == d
 
 
-def test_field_missing_length_defaults_to_zero():
+def test_field_defaults():
     proto = Protocol.from_xml_bytes(
-        b'<Protocol name="x"><Header><Field name="a" type="int"/></Header><Body/></Protocol>'
+        b'<Protocol name="x"><Header><Field name="a" type="uint8"/></Header><Body/></Protocol>'
     )
     field = proto.header[0]
-    assert field.length == 0
-    assert field.unit == "byte"
+    assert field.label == ""
+    assert field.scale == 1
+    assert field.unit == ""
+    assert field.exp == ""
+    assert field.default == "0"
+    assert field.skip_parse is False
+    assert field.hidden is False
+    assert field.endian == 1
+    assert field.desc == []
 
 
-def test_field_unit_roundtrip():
+def test_field_endian_little_roundtrip():
     proto = Protocol.from_xml_bytes(
         b'<Protocol name="x"><Header>'
-        b'<Field name="a" type="int" length="4" unit="bit"/>'
+        b'<Field name="a" type="uint8" endian="0"/>'
         b"</Header><Body/></Protocol>"
     )
     field = proto.header[0]
-    assert field.unit == "bit"
-    assert field.length == 4
+    assert field.endian == 0
     xml = proto.to_xml_bytes()
-    assert b'unit="bit"' in xml
+    assert b'endian="0"' in xml
 
 
-def test_field_invalid_unit_raises():
+def test_field_endian_big_omitted_from_xml():
+    proto = Protocol(name="x", header=[FieldNode("a", "uint8", endian=1)])
+    xml = proto.to_xml_bytes()
+    assert b"endian" not in xml
+
+
+def test_field_scale_roundtrip():
+    proto = Protocol.from_xml_bytes(
+        b'<Protocol name="x"><Header>'
+        b'<Field name="a" type="uint8" scale="0.1"/>'
+        b"</Header><Body/></Protocol>"
+    )
+    field = proto.header[0]
+    assert field.scale == 0.1
+    xml = proto.to_xml_bytes()
+    assert b'scale="0.1"' in xml
+
+
+def test_field_scale_one_omitted_from_xml():
+    proto = Protocol(name="x", header=[FieldNode("a", "uint8", scale=1)])
+    xml = proto.to_xml_bytes()
+    assert b"scale" not in xml
+
+
+def test_field_scale_integer_float_formatted_without_decimal():
+    proto = Protocol(name="x", header=[FieldNode("a", "uint8", scale=2.0)])
+    xml = proto.to_xml_bytes()
+    assert b'scale="2"' in xml
+
+
+def test_field_skip_parse_and_hidden_roundtrip():
+    proto = Protocol.from_xml_bytes(
+        b'<Protocol name="x"><Header>'
+        b'<Field name="a" type="uint8" skip_parse="1" hidden="1" default="7"/>'
+        b"</Header><Body/></Protocol>"
+    )
+    field = proto.header[0]
+    assert field.skip_parse is True
+    assert field.hidden is True
+    assert field.default == "7"
+    xml = proto.to_xml_bytes()
+    assert b'skip_parse="1"' in xml
+    assert b'hidden="1"' in xml
+    assert b'default="7"' in xml
+
+
+def test_field_skip_parse_hidden_default_omitted_from_xml():
+    proto = Protocol(name="x", header=[FieldNode("a", "uint8")])
+    xml = proto.to_xml_bytes()
+    assert b"skip_parse" not in xml
+    assert b"hidden" not in xml
+    assert b"default" not in xml
+
+
+def test_field_desc_empty_list_omits_desc_element():
+    proto = Protocol(name="x", header=[FieldNode("a", "uint8")])
+    xml = proto.to_xml_bytes()
+    assert b"<Desc>" not in xml
+
+
+def test_field_desc_requires_key_and_value():
     with pytest.raises(ModelError):
-        FieldNode.from_dict({"name": "a", "type": "int", "length": 4, "unit": "nibble"})
+        FieldNode.from_dict({"name": "a", "type": "uint8", "desc": [{"key": "1"}]})
+
+
+def test_field_type_required():
+    with pytest.raises(ModelError):
+        FieldNode.from_dict({"name": "a"})
+
+
+def test_field_from_dict_requires_name():
+    with pytest.raises(ModelError):
+        FieldNode.from_dict({"type": "uint8"})
 
 
 def test_typedef_requires_name_and_base():
@@ -96,60 +181,11 @@ def test_group_invalid_repeat_raises():
     with pytest.raises(ModelError):
         Protocol.from_xml_bytes(
             b'<Protocol name="x"><Header/><Body>'
-            b'<Group name="g" repeat="not-a-number"><Field name="a" type="hex" length="1"/></Group>'
+            b'<Group name="g" repeat="not-a-number"><Field name="a" type="uint8"/></Group>'
             b"</Body></Protocol>"
         )
-
-
-def test_field_from_dict_requires_name():
-    with pytest.raises(ModelError):
-        FieldNode.from_dict({"type": "int", "length": 1})
 
 
 def test_group_ref_repeat_with_empty_name_raises():
     with pytest.raises(ModelError):
         GroupNode.from_dict({"name": "g", "repeat": "ref:", "children": []})
-
-
-def test_field_visible_defaults_true():
-    proto = Protocol.from_xml_bytes(
-        b'<Protocol name="x"><Header><Field name="a" type="int" length="1"/></Header><Body/></Protocol>'
-    )
-    assert proto.header[0].visible is True
-
-
-def test_field_visible_false_roundtrip():
-    proto = Protocol.from_xml_bytes(
-        b'<Protocol name="x"><Header>'
-        b'<Field name="a" type="int" length="1" visible="false"/>'
-        b"</Header><Body/></Protocol>"
-    )
-    field = proto.header[0]
-    assert field.visible is False
-    xml = proto.to_xml_bytes()
-    assert b'visible="false"' in xml
-
-
-def test_field_visible_true_omitted_from_xml():
-    proto = Protocol(name="x", header=[FieldNode("a", "int", 1, visible=True)])
-    xml = proto.to_xml_bytes()
-    assert b"visible" not in xml
-
-
-def test_field_visible_false_from_dict():
-    field = FieldNode.from_dict({"name": "a", "type": "int", "length": 1, "visible": False})
-    assert field.visible is False
-
-
-def test_trade_msg_demo_config_field_layout():
-    from core import storage
-
-    proto = storage.load_config("trade_msg_demo")
-
-    def total_bits(fields):
-        return sum(f.length if f.unit == "bit" else f.length * 8 for f in fields)
-
-    assert len(proto.header) == 4
-    assert total_bits(proto.header) == 16
-    assert len(proto.body) == 9
-    assert total_bits(proto.body) == 96

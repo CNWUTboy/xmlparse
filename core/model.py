@@ -1,84 +1,116 @@
 """Protocol field dictionary model: XML <-> internal tree <-> JSON dict."""
 import xml.etree.ElementTree as ET
 
-FIELD_CORE_ATTRS = ("name", "type", "length", "unit", "endian", "desc")
+FIELD_CORE_ATTRS = (
+    "name", "label", "type", "scale", "unit", "exp", "default",
+    "skip_parse", "hidden", "endian", "desc",
+)
 GROUP_CORE_ATTRS = ("name", "repeat", "desc")
 TYPEDEF_CORE_ATTRS = ("name", "base", "bits", "endian", "desc")
-
-VALID_UNITS = ("byte", "bit")
 
 
 class ModelError(ValueError):
     pass
 
 
+def _format_number(n):
+    if isinstance(n, float) and n.is_integer():
+        return str(int(n))
+    return str(n)
+
+
 class FieldNode(object):
     kind = "field"
 
-    def __init__(self, name, type, length, endian="", desc="", extra=None, unit="", visible=True):
+    def __init__(self, name, type, label="", scale=1, unit="", exp="",
+                 default="0", skip_parse=False, hidden=False, endian=1,
+                 desc=None, extra=None):
         self.name = name
         self.type = type
-        self.length = length
-        self.unit = unit or "byte"
-        self.endian = endian
-        self.desc = desc
+        self.label = label
+        self.scale = scale
+        self.unit = unit
+        self.exp = exp
+        self.default = "0" if default is None else str(default)
+        self.skip_parse = bool(skip_parse)
+        self.hidden = bool(hidden)
+        self.endian = 1 if endian else 0
+        self.desc = [dict(item) for item in desc] if desc else []
         self.extra = dict(extra) if extra else {}
-        self.visible = visible
-        if self.unit not in VALID_UNITS:
-            raise ModelError(
-                "字段 %s 的 unit 必须是 byte 或 bit，实际为 %r" % (name, self.unit)
-            )
 
     def to_dict(self):
-        d = {
+        return {
             "kind": self.kind,
             "name": self.name,
             "type": self.type,
-            "length": self.length,
+            "label": self.label,
+            "scale": self.scale,
             "unit": self.unit,
+            "exp": self.exp,
+            "default": self.default,
+            "skip_parse": self.skip_parse,
+            "hidden": self.hidden,
             "endian": self.endian,
-            "desc": self.desc,
-            "visible": self.visible,
+            "desc": [dict(item) for item in self.desc],
             "extra": dict(self.extra),
         }
-        return d
 
     @classmethod
     def from_dict(cls, d):
         name = d.get("name") or ""
         if not name:
             raise ModelError("字段 name 不能为空")
-        length = d.get("length", 0)
+        type_ = d.get("type") or ""
+        if not type_:
+            raise ModelError("字段 %s 的 type 不能为空" % name)
+        scale = d.get("scale", 1)
         try:
-            length = int(length)
+            scale = float(scale)
         except (TypeError, ValueError):
-            raise ModelError("字段 %s 的 length 必须是整数" % name)
+            raise ModelError("字段 %s 的 scale 必须是数字" % name)
+        desc = d.get("desc") or []
+        for item in desc:
+            if "key" not in item or "value" not in item:
+                raise ModelError(
+                    "字段 %s 的 desc 枚举项必须包含 key 和 value" % name
+                )
         return cls(
-            name=name,
-            type=d.get("type") or "hex",
-            length=length,
-            unit=d.get("unit") or "byte",
-            endian=d.get("endian") or "",
-            desc=d.get("desc") or "",
-            extra=d.get("extra") or {},
-            visible=bool(d.get("visible", True)),
+            name=name, type=type_, label=d.get("label") or "", scale=scale,
+            unit=d.get("unit") or "", exp=d.get("exp") or "",
+            default=d.get("default", "0"),
+            skip_parse=bool(d.get("skip_parse", False)),
+            hidden=bool(d.get("hidden", False)),
+            endian=d.get("endian", 1), desc=desc, extra=d.get("extra") or {},
         )
 
     def to_xml_element(self):
         el = ET.Element("Field")
         el.set("name", self.name)
         el.set("type", self.type)
-        el.set("length", str(self.length))
-        if self.unit and self.unit != "byte":
+        if self.label:
+            el.set("label", self.label)
+        if self.scale != 1:
+            el.set("scale", _format_number(self.scale))
+        if self.unit:
             el.set("unit", self.unit)
-        if self.endian:
-            el.set("endian", self.endian)
-        if self.desc:
-            el.set("desc", self.desc)
-        if not self.visible:
-            el.set("visible", "false")
+        if self.exp:
+            el.set("exp", self.exp)
+        if self.default != "0":
+            el.set("default", self.default)
+        if self.skip_parse:
+            el.set("skip_parse", "1")
+        if self.hidden:
+            el.set("hidden", "1")
+        if not self.endian:
+            el.set("endian", "0")
         for k, v in self.extra.items():
             el.set(k, v)
+        if self.desc:
+            desc_el = ET.SubElement(el, "Desc")
+            for item in self.desc:
+                item_el = ET.SubElement(desc_el, "Item")
+                item_el.set("key", str(item["key"]))
+                item_el.set("value", str(item["value"]))
         return el
 
     @classmethod
@@ -87,33 +119,60 @@ class FieldNode(object):
         name = attrib.pop("name", "")
         if not name:
             raise ModelError("<Field> 缺少 name 属性")
-        length_raw = attrib.pop("length", None)
-        if length_raw is None:
-            length = 0
+        type_ = attrib.pop("type", "")
+        if not type_:
+            raise ModelError("字段 %s 缺少 type 属性" % name)
+        label = attrib.pop("label", "")
+        scale_raw = attrib.pop("scale", None)
+        if scale_raw is None or scale_raw == "":
+            scale = 1
         else:
             try:
-                length = int(length_raw)
+                scale = float(scale_raw)
             except ValueError:
-                raise ModelError("字段 %s 的 length 不是合法整数: %r" % (name, length_raw))
-        type_ = attrib.pop("type", "hex")
+                raise ModelError(
+                    "字段 %s 的 scale 不是合法数字: %r" % (name, scale_raw)
+                )
         unit = attrib.pop("unit", "")
-        endian = attrib.pop("endian", "")
-        desc = attrib.pop("desc", "")
-        visible = attrib.pop("visible", "true").strip().lower() not in ("false", "0", "")
+        exp = attrib.pop("exp", "")
+        default = attrib.pop("default", "0")
+        skip_parse = attrib.pop("skip_parse", "0").strip() == "1"
+        hidden = attrib.pop("hidden", "0").strip() == "1"
+        endian_raw = attrib.pop("endian", "1").strip()
+        endian = 0 if endian_raw == "0" else 1
+        desc_el = el.find("Desc")
+        desc = []
+        if desc_el is not None:
+            for item_el in desc_el.findall("Item"):
+                desc.append({"key": item_el.get("key", ""), "value": item_el.get("value", "")})
         return cls(
-            name=name, type=type_, length=length, unit=unit,
-            endian=endian, desc=desc, extra=attrib, visible=visible,
+            name=name, type=type_, label=label, scale=scale, unit=unit,
+            exp=exp, default=default, skip_parse=skip_parse, hidden=hidden,
+            endian=endian, desc=desc, extra=attrib,
         )
+
+
+def _validate_repeat(repeat, name):
+    if repeat.startswith("ref:"):
+        ref_name = repeat[4:]
+        if not ref_name:
+            raise ModelError("分组 %s 的 repeat=\"ref:\" 引用字段名不能为空" % name)
+        return
+    try:
+        int(repeat)
+    except ValueError:
+        raise ModelError("分组 %s 的 repeat 必须是整数或 ref:字段名，实际为 %r" % (name, repeat))
 
 
 class GroupNode(object):
     kind = "group"
 
-    def __init__(self, name, repeat, desc="", children=None, extra=None):
+    def __init__(self, name, repeat="1", children=None, desc="", extra=None):
         self.name = name
-        self.repeat = repeat
-        self.desc = desc
+        self.repeat = str(repeat)
+        _validate_repeat(self.repeat, name)
         self.children = list(children) if children else []
+        self.desc = desc
         self.extra = dict(extra) if extra else {}
 
     def to_dict(self):
@@ -131,16 +190,10 @@ class GroupNode(object):
         name = d.get("name") or ""
         if not name:
             raise ModelError("分组 name 不能为空")
-        repeat = str(d.get("repeat") or "1")
-        _validate_repeat(name, repeat)
+        repeat = str(d.get("repeat", "1"))
+        _validate_repeat(repeat, name)
         children = [_node_from_dict(c) for c in d.get("children") or []]
-        return cls(
-            name=name,
-            repeat=repeat,
-            desc=d.get("desc") or "",
-            children=children,
-            extra=d.get("extra") or {},
-        )
+        return cls(name=name, repeat=repeat, children=children, desc=d.get("desc") or "", extra=d.get("extra") or {})
 
     def to_xml_element(self):
         el = ET.Element("Group")
@@ -160,54 +213,34 @@ class GroupNode(object):
         name = attrib.pop("name", "")
         if not name:
             raise ModelError("<Group> 缺少 name 属性")
-        repeat = attrib.pop("repeat", None)
-        if repeat is None:
-            raise ModelError("分组 %s 缺少 repeat 属性" % name)
-        _validate_repeat(name, repeat)
+        repeat = attrib.pop("repeat", "1")
+        _validate_repeat(repeat, name)
         desc = attrib.pop("desc", "")
         children = [_node_from_xml_element(child_el) for child_el in el]
-        return cls(name=name, repeat=repeat, desc=desc, children=children, extra=attrib)
+        return cls(name=name, repeat=repeat, children=children, desc=desc, extra=attrib)
 
 
 class TypeDef(object):
-    """Config-level custom type: gives a type name a fixed bit width (and
-    optionally a default endian) without touching Python code. Fields
-    reference it by name via their `type` attribute; see
-    stream_parser.resolve_field_type for how it's applied."""
-
     def __init__(self, name, base, bits=None, endian="", desc=""):
+        if not name:
+            raise ModelError("TypeDef 缺少 name")
+        if not base:
+            raise ModelError("TypeDef %s 缺少 base" % name)
         self.name = name
         self.base = base
-        self.bits = bits
+        self.bits = int(bits) if bits not in (None, "") else None
         self.endian = endian
         self.desc = desc
 
     def to_dict(self):
-        return {
-            "name": self.name,
-            "base": self.base,
-            "bits": self.bits,
-            "endian": self.endian,
-            "desc": self.desc,
-        }
+        return {"name": self.name, "base": self.base, "bits": self.bits, "endian": self.endian, "desc": self.desc}
 
     @classmethod
     def from_dict(cls, d):
-        name = d.get("name") or ""
-        if not name:
-            raise ModelError("自定义类型 name 不能为空")
-        base = d.get("base") or ""
-        if not base:
-            raise ModelError("自定义类型 %s 缺少 base" % name)
-        bits = d.get("bits")
-        if bits is not None and bits != "":
-            try:
-                bits = int(bits)
-            except (TypeError, ValueError):
-                raise ModelError("自定义类型 %s 的 bits 必须是整数" % name)
-        else:
-            bits = None
-        return cls(name=name, base=base, bits=bits, endian=d.get("endian") or "", desc=d.get("desc") or "")
+        return cls(
+            name=d.get("name") or "", base=d.get("base") or "",
+            bits=d.get("bits"), endian=d.get("endian") or "", desc=d.get("desc") or "",
+        )
 
     def to_xml_element(self):
         el = ET.Element("TypeDef")
@@ -223,64 +256,33 @@ class TypeDef(object):
 
     @classmethod
     def from_xml_element(cls, el):
-        attrib = dict(el.attrib)
-        name = attrib.pop("name", "")
-        if not name:
-            raise ModelError("<TypeDef> 缺少 name 属性")
-        base = attrib.pop("base", "")
-        if not base:
-            raise ModelError("自定义类型 %s 缺少 base 属性" % name)
-        bits_raw = attrib.pop("bits", None)
-        if bits_raw is None or bits_raw == "":
-            bits = None
-        else:
-            try:
-                bits = int(bits_raw)
-            except ValueError:
-                raise ModelError("自定义类型 %s 的 bits 不是合法整数: %r" % (name, bits_raw))
-        endian = attrib.pop("endian", "")
-        desc = attrib.pop("desc", "")
-        return cls(name=name, base=base, bits=bits, endian=endian, desc=desc)
-
-
-def _validate_repeat(name, repeat):
-    if repeat.startswith("ref:"):
-        if not repeat[4:]:
-            raise ModelError("分组 %s 的 repeat 引用字段名不能为空" % name)
-        return
-    try:
-        int(repeat)
-    except ValueError:
-        raise ModelError(
-            "分组 %s 的 repeat 必须是整数或 ref:字段名，实际为 %r" % (name, repeat)
+        return cls(
+            name=el.get("name") or "", base=el.get("base") or "",
+            bits=el.get("bits"), endian=el.get("endian") or "", desc=el.get("desc") or "",
         )
 
 
 def _node_from_dict(d):
     kind = d.get("kind")
-    if kind == "field":
-        return FieldNode.from_dict(d)
     if kind == "group":
         return GroupNode.from_dict(d)
-    raise ModelError("未知节点类型: %r" % kind)
+    return FieldNode.from_dict(d)
 
 
 def _node_from_xml_element(el):
-    if el.tag == "Field":
-        return FieldNode.from_xml_element(el)
     if el.tag == "Group":
         return GroupNode.from_xml_element(el)
-    raise ModelError("未知 XML 元素: <%s>" % el.tag)
+    return FieldNode.from_xml_element(el)
 
 
 class Protocol(object):
-    def __init__(self, name="", version="", desc="", header=None, body=None, types=None):
+    def __init__(self, name, version="1.0", desc="", types=None, header=None, body=None):
         self.name = name
         self.version = version
         self.desc = desc
+        self.types = list(types) if types else []
         self.header = list(header) if header else []
         self.body = list(body) if body else []
-        self.types = list(types) if types else []
 
     def to_dict(self):
         return {
@@ -295,9 +297,7 @@ class Protocol(object):
     @classmethod
     def from_dict(cls, d):
         return cls(
-            name=d.get("name") or "",
-            version=d.get("version") or "",
-            desc=d.get("desc") or "",
+            name=d.get("name") or "", version=d.get("version") or "1.0", desc=d.get("desc") or "",
             types=[TypeDef.from_dict(t) for t in d.get("types") or []],
             header=[_node_from_dict(n) for n in d.get("header") or []],
             body=[_node_from_dict(n) for n in d.get("body") or []],
@@ -312,14 +312,14 @@ class Protocol(object):
             root.set("desc", self.desc)
         if self.types:
             types_el = ET.SubElement(root, "Types")
-            for typedef in self.types:
-                types_el.append(typedef.to_xml_element())
+            for t in self.types:
+                types_el.append(t.to_xml_element())
         header_el = ET.SubElement(root, "Header")
-        for node in self.header:
-            header_el.append(node.to_xml_element())
+        for n in self.header:
+            header_el.append(n.to_xml_element())
         body_el = ET.SubElement(root, "Body")
-        for node in self.body:
-            body_el.append(node.to_xml_element())
+        for n in self.body:
+            body_el.append(n.to_xml_element())
         _indent(root)
         return b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="utf-8")
 
@@ -328,37 +328,36 @@ class Protocol(object):
         try:
             root = ET.fromstring(xml_bytes)
         except ET.ParseError as e:
-            raise ModelError("XML 格式错误: %s" % e)
-        if root.tag != "Protocol":
-            raise ModelError("根元素必须是 <Protocol>，实际为 <%s>" % root.tag)
+            raise ModelError("XML 解析失败: %s" % e)
+        name = root.get("name") or ""
+        version = root.get("version") or "1.0"
+        desc = root.get("desc") or ""
+        types = []
         types_el = root.find("Types")
+        if types_el is not None:
+            for td_el in types_el.findall("TypeDef"):
+                types.append(TypeDef.from_xml_element(td_el))
+        header = []
         header_el = root.find("Header")
+        if header_el is not None:
+            for child_el in header_el:
+                header.append(_node_from_xml_element(child_el))
+        body = []
         body_el = root.find("Body")
-        types = [TypeDef.from_xml_element(el) for el in types_el] if types_el is not None else []
-        header = [_node_from_xml_element(el) for el in header_el] if header_el is not None else []
-        body = [_node_from_xml_element(el) for el in body_el] if body_el is not None else []
-        return cls(
-            name=root.get("name", ""),
-            version=root.get("version", ""),
-            desc=root.get("desc", ""),
-            types=types,
-            header=header,
-            body=body,
-        )
+        if body_el is not None:
+            for child_el in body_el:
+                body.append(_node_from_xml_element(child_el))
+        return cls(name=name, version=version, desc=desc, types=types, header=header, body=body)
 
 
 def _indent(elem, level=0):
-    """In-place pretty-print indent for ElementTree (Python 3.6 has no built-in)."""
     i = "\n" + level * "  "
     if len(elem):
         if not elem.text or not elem.text.strip():
             elem.text = i + "  "
         for child in elem:
             _indent(child, level + 1)
-            if not child.tail or not child.tail.strip():
-                child.tail = i + "  "
-        if not elem[-1].tail or not elem[-1].tail.strip():
-            elem[-1].tail = i
-    else:
-        if level and (not elem.tail or not elem.tail.strip()):
-            elem.tail = i
+        if not child.tail or not child.tail.strip():
+            child.tail = i
+    if level and (not elem.tail or not elem.tail.strip()):
+        elem.tail = i
