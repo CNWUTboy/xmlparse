@@ -132,3 +132,130 @@ def test_decode_bits_uses_registered_bit_decoder():
 
     field = _field(name="a", type="test_custom_bits")
     assert types_registry.decode_bits("test_custom_bits", 3, 5, field) == "custom:3:5"
+
+
+def test_encode_int_big_endian_roundtrips_with_decode():
+    field = _field(name="a", type="int", length=2, endian="big")
+    raw = types_registry.encode("int", "1", 2, field)
+    assert raw == b"\x00\x01"
+    assert types_registry.decode("int", raw, field) == 1
+
+
+def test_encode_int_little_endian():
+    field = _field(name="a", type="int", length=2, endian="little")
+    assert types_registry.encode("int", "1", 2, field) == b"\x01\x00"
+
+
+def test_encode_int_accepts_hex_prefix():
+    field = _field(name="a", type="int", length=1, endian="big")
+    assert types_registry.encode("int", "0x1A", 1, field) == b"\x1A"
+
+
+def test_encode_int_out_of_range_raises():
+    field = _field(name="a", type="int", length=1, endian="big")
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("int", "256", 1, field)
+
+
+def test_encode_int_invalid_text_raises():
+    field = _field(name="a", type="int", length=1, endian="big")
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("int", "abc", 1, field)
+
+
+def test_encode_bits_int_range_check():
+    field = _field(name="a", type="int")
+    assert types_registry.encode_bits("int", "5", 4, field) == 5
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode_bits("int", "16", 4, field)
+
+
+def test_encode_string_pads_with_nulls():
+    field = _field(name="a", type="string", length=4)
+    assert types_registry.encode("string", "ab", 4, field) == b"ab\x00\x00"
+
+
+def test_encode_string_too_long_raises():
+    field = _field(name="a", type="string", length=2)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("string", "abc", 2, field)
+
+
+def test_encode_string_custom_encoding():
+    field = _field(name="a", type="string", length=2, extra={"encoding": "gbk"})
+    assert types_registry.encode("string", "中", 2, field) == "中".encode("gbk")
+
+
+def test_encode_bcd_valid():
+    field = _field(name="a", type="bcd", length=2)
+    assert types_registry.encode("bcd", "1234", 2, field) == b"\x12\x34"
+
+
+def test_encode_bcd_wrong_digit_count_raises():
+    field = _field(name="a", type="bcd", length=2)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("bcd", "12", 2, field)
+
+
+def test_encode_bcd_non_digit_raises():
+    field = _field(name="a", type="bcd", length=1)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("bcd", "ab", 1, field)
+
+
+def test_encode_bits_bcd():
+    field = _field(name="a", type="bcd")
+    assert types_registry.encode_bits("bcd", "12", 8, field) == 0x12
+
+
+def test_encode_hex_valid():
+    field = _field(name="a", type="hex", length=2)
+    assert types_registry.encode("hex", "0ABC", 2, field) == b"\x0a\xbc"
+
+
+def test_encode_hex_wrong_length_raises():
+    field = _field(name="a", type="hex", length=2)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("hex", "ABC", 2, field)
+
+
+def test_encode_hex_invalid_chars_raises():
+    field = _field(name="a", type="hex", length=1)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("hex", "ZZ", 1, field)
+
+
+def test_encode_bits_hex():
+    field = _field(name="a", type="hex")
+    assert types_registry.encode_bits("hex", "A", 4, field) == 0xA
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode_bits("hex", "FF", 4, field)
+
+
+def test_encode_unregistered_type_raises():
+    field = _field(name="a", type="does_not_exist", length=1)
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("does_not_exist", "1", 1, field)
+
+
+def test_encode_bits_falls_back_to_byte_encoder_when_aligned():
+    field = _field(name="a", type="string")
+    assert types_registry.encode_bits("string", "ab", 16, field) == int.from_bytes(b"ab", "big")
+
+
+def test_encode_bits_non_aligned_unsupported_type_raises():
+    field = _field(name="a", type="string")
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode_bits("string", "a", 3, field)
+
+
+def test_register_type_encoder_extension_point():
+    def _enc(value_str, byte_length, field):
+        return bytes([int(value_str) // 2])
+
+    @register_type("test_halved", encoder=_enc)
+    def _decode(raw, field):
+        return raw[0] * 2
+
+    field = _field(name="a", type="test_halved", length=1)
+    assert types_registry.encode("test_halved", "10", 1, field) == b"\x05"
