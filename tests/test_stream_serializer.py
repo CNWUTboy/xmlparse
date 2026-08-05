@@ -103,3 +103,67 @@ def test_field_type_error_wrapped_with_field_name():
     proto = Protocol(name="p", body=[FieldNode("amount", "bcd", 2)])
     with pytest.raises(StreamSerializeError, match="amount"):
         serialize_stream(proto, {"amount": "not-digits"})
+
+
+def test_roundtrip_multi_bit_demo_config():
+    from core import storage
+
+    proto = storage.load_config("config")  # multi_bit_demo, committed fixture
+    values = {
+        "msgType": "1",
+        "flagA": "1",
+        "flagB": "2",
+        "mode": "5",
+        "reserved": "0",
+        "payload": "4660",
+    }
+    result = serialize_stream(proto, values)
+    data = bytes.fromhex(result["hex"])
+    parsed = parse_stream(proto, data)
+    body = {f["name"]: f["value"] for f in parsed["body"]}
+    assert parsed["header"][0]["value"] == 1
+    assert body["flagA"] == 1
+    assert body["flagB"] == 2
+    assert body["mode"] == 5
+    assert body["reserved"] == 0
+    assert body["payload"] == 4660
+
+
+def test_roundtrip_trade_msg_demo_config():
+    from core import storage
+
+    proto = storage.load_config("trade_msg_demo")
+    values = {
+        "msgType": "1",
+        "version": "2",
+        "flags": "A",
+        "seq": "5",
+        "accountNo": "9527",
+        "txnType": "1",
+        "currency": "AB",
+        "amount": "123456",
+        "statusFlag": "1",
+        "retryFlag": "0",
+        "priority": "3",
+        "reserved": "0",
+        "checksum": "1A2B",
+    }
+    result = serialize_stream(proto, values)
+    data = bytes.fromhex(result["hex"])
+    assert len(data) == 14
+    parsed = parse_stream(proto, data)
+    header = {f["name"]: f["value"] for f in parsed["header"]}
+    body = {f["name"]: f["value"] for f in parsed["body"]}
+    assert header["msgType"] == 1
+    assert header["version"] == 2
+    assert header["flags"] == "A"
+    assert header["seq"] == 5
+    assert body["accountNo"] == "9527"
+    assert body["txnType"] == 1
+    assert body["currency"] == "AB"
+    assert body["amount"] == "123456"
+    assert body["statusFlag"] == 1
+    assert body["retryFlag"] == 0
+    assert body["priority"] == 3
+    assert body["reserved"] == 0
+    assert body["checksum"] == "1A2B"
