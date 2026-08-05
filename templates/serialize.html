@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}字节流序列化 - 协议字段字典工具{% endblock %}
+{% block content %}
+<div class="row g-2 mb-3">
+  <div class="col-md-4">
+    <label class="form-label">选择协议配置</label>
+    <select id="config-select" class="form-select"></select>
+  </div>
+</div>
+
+<div id="group-warning" class="alert alert-warning d-none">该协议包含分组(Group)，暂不支持序列化。</div>
+
+<div id="fields-area"></div>
+
+<button id="serialize-btn" class="btn btn-primary my-3">生成十六进制流</button>
+
+<div id="result-area"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/serialize.js') }}"></script>
+{% endblock %}
