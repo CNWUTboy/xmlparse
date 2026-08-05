@@ -19,6 +19,20 @@ def _format_number(n):
     return str(n)
 
 
+def _coerce_bool(value, default=False):
+    """Coerce dict-sourced values (bool/int/str) into a proper bool.
+
+    Mirrors from_xml_element's string-comparison approach: for strings,
+    only "0"/"false"/"False"/"" (etc.) count as falsy so that the string
+    "0" does not become truthy via plain bool("0").
+    """
+    if value is None:
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false")
+    return bool(value)
+
+
 class FieldNode(object):
     kind = "field"
 
@@ -78,9 +92,10 @@ class FieldNode(object):
             name=name, type=type_, label=d.get("label") or "", scale=scale,
             unit=d.get("unit") or "", exp=d.get("exp") or "",
             default=d.get("default", "0"),
-            skip_parse=bool(d.get("skip_parse", False)),
-            hidden=bool(d.get("hidden", False)),
-            endian=d.get("endian", 1), desc=desc, extra=d.get("extra") or {},
+            skip_parse=_coerce_bool(d.get("skip_parse", False)),
+            hidden=_coerce_bool(d.get("hidden", False)),
+            endian=1 if _coerce_bool(d.get("endian", True)) else 0,
+            desc=desc, extra=d.get("extra") or {},
         )
 
     def to_xml_element(self):

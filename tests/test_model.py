@@ -162,6 +162,44 @@ def test_field_from_dict_requires_name():
         FieldNode.from_dict({"type": "uint8"})
 
 
+def test_field_from_dict_string_zero_is_falsy():
+    # Regression test: plain bool("0") is True in Python, which previously
+    # caused from_dict to silently invert skip_parse/hidden/endian when
+    # given string "0" values (e.g. from JSON/form data).
+    field = FieldNode.from_dict({
+        "name": "a", "type": "uint8",
+        "skip_parse": "0", "hidden": "0", "endian": "0",
+    })
+    assert field.skip_parse is False
+    assert field.hidden is False
+    assert field.endian == 0
+
+
+def test_field_from_dict_truthy_variants_still_true():
+    for skip_parse, hidden, endian in [
+        ("1", "1", "1"),
+        (1, 1, 1),
+        (True, True, True),
+    ]:
+        field = FieldNode.from_dict({
+            "name": "a", "type": "uint8",
+            "skip_parse": skip_parse, "hidden": hidden, "endian": endian,
+        })
+        assert field.skip_parse is True
+        assert field.hidden is True
+        assert field.endian == 1
+
+
+def test_field_from_dict_falsy_non_string_variants():
+    field = FieldNode.from_dict({
+        "name": "a", "type": "uint8",
+        "skip_parse": 0, "hidden": False, "endian": 0,
+    })
+    assert field.skip_parse is False
+    assert field.hidden is False
+    assert field.endian == 0
+
+
 def test_typedef_requires_name_and_base():
     with pytest.raises(ModelError):
         TypeDef.from_dict({"base": "int", "bits": 4})
