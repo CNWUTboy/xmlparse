@@ -7,6 +7,7 @@ from core import storage, types_registry
 from core.excel_import import ExcelImportError, parse_excel_fields
 from core.model import ModelError, Protocol
 from core.stream_parser import StreamParseError, parse_stream
+from core.stream_serializer import StreamSerializeError, serialize_stream
 import core.custom_types  # noqa: F401  (registers extra field types on import)
 
 app = Flask(__name__)
@@ -36,6 +37,11 @@ def editor_page():
 @app.route("/parse")
 def parse_page():
     return render_template("parse.html")
+
+
+@app.route("/serialize")
+def serialize_page():
+    return render_template("serialize.html")
 
 
 @app.route("/api/types")
@@ -171,6 +177,33 @@ def api_parse_stream():
     try:
         result = parse_stream(protocol, data)
     except StreamParseError as e:
+        return _error(str(e))
+    return jsonify(result)
+
+
+@app.route("/api/serialize-stream", methods=["POST"])
+def api_serialize_stream():
+    payload = request.get_json(silent=True) or {}
+    slug = payload.get("slug")
+    protocol_dict = payload.get("protocol")
+    values = payload.get("values") or {}
+
+    if slug:
+        try:
+            protocol = storage.load_config(slug)
+        except storage.StorageError as e:
+            return _error(str(e), 404)
+    elif protocol_dict:
+        try:
+            protocol = Protocol.from_dict(protocol_dict)
+        except ModelError as e:
+            return _error(str(e))
+    else:
+        return _error("缺少协议定义（slug 或 protocol）")
+
+    try:
+        result = serialize_stream(protocol, values)
+    except StreamSerializeError as e:
         return _error(str(e))
     return jsonify(result)
 
