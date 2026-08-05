@@ -54,7 +54,7 @@ function instanceLabelRow(groupName, index, level) {
 function buildResultRows(nodes, level, rows) {
   nodes.forEach(function (node) {
     if (node.kind === "field") {
-      rows.push(fieldResultRow(node, level));
+      if (node.visible !== false) rows.push(fieldResultRow(node, level));
     } else {
       rows.push(groupHeaderRow(node, level));
       node.instances.forEach(function (instanceFields, i) {

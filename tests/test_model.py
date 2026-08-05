@@ -109,3 +109,33 @@ def test_field_from_dict_requires_name():
 def test_group_ref_repeat_with_empty_name_raises():
     with pytest.raises(ModelError):
         GroupNode.from_dict({"name": "g", "repeat": "ref:", "children": []})
+
+
+def test_field_visible_defaults_true():
+    proto = Protocol.from_xml_bytes(
+        b'<Protocol name="x"><Header><Field name="a" type="int" length="1"/></Header><Body/></Protocol>'
+    )
+    assert proto.header[0].visible is True
+
+
+def test_field_visible_false_roundtrip():
+    proto = Protocol.from_xml_bytes(
+        b'<Protocol name="x"><Header>'
+        b'<Field name="a" type="int" length="1" visible="false"/>'
+        b"</Header><Body/></Protocol>"
+    )
+    field = proto.header[0]
+    assert field.visible is False
+    xml = proto.to_xml_bytes()
+    assert b'visible="false"' in xml
+
+
+def test_field_visible_true_omitted_from_xml():
+    proto = Protocol(name="x", header=[FieldNode("a", "int", 1, visible=True)])
+    xml = proto.to_xml_bytes()
+    assert b"visible" not in xml
+
+
+def test_field_visible_false_from_dict():
+    field = FieldNode.from_dict({"name": "a", "type": "int", "length": 1, "visible": False})
+    assert field.visible is False

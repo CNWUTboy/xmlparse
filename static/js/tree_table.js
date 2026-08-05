@@ -12,6 +12,7 @@ var TreeTable = (function () {
     { key: "endian", label: "字节序" },
     { key: "repeat", label: "重复次数" },
     { key: "desc", label: "说明" },
+    { key: "visible", label: "展示" },
   ];
 
   function emptyExtra(extraColumns) {
@@ -21,7 +22,7 @@ var TreeTable = (function () {
   }
 
   function newField(extraColumns) {
-    return { kind: "field", name: "new_field", type: "hex", length: 1, unit: "byte", endian: "", desc: "", extra: emptyExtra(extraColumns) };
+    return { kind: "field", name: "new_field", type: "hex", length: 1, unit: "byte", endian: "", desc: "", visible: true, extra: emptyExtra(extraColumns) };
   }
 
   function newGroup(extraColumns) {
@@ -58,7 +59,8 @@ var TreeTable = (function () {
         kind: "field", name: node.name, type: node.type,
         length: parseInt(node.length, 10) || 0, unit: node.unit || "byte",
         endian: node.endian || "",
-        desc: node.desc || "", extra: Object.assign({}, node.extra),
+        desc: node.desc || "", visible: node.visible !== false,
+        extra: Object.assign({}, node.extra),
       };
     }
     return {
@@ -136,6 +138,14 @@ var TreeTable = (function () {
     tr.appendChild(disabledCell("-"));
     tr.appendChild(td(input(node.desc, function (v) { node.desc = v; })));
 
+    var visibleCheck = document.createElement("input");
+    visibleCheck.type = "checkbox";
+    visibleCheck.className = "form-check-input";
+    visibleCheck.checked = node.visible !== false;
+    visibleCheck.title = "是否在解析结果中展示该字段";
+    visibleCheck.addEventListener("change", function () { node.visible = visibleCheck.checked; });
+    tr.appendChild(td(visibleCheck));
+
     extraColumns.forEach(function (col) {
       tr.appendChild(td(input(node.extra[col], function (v) { node.extra[col] = v; })));
     });
@@ -174,6 +184,7 @@ var TreeTable = (function () {
     tr.appendChild(disabledCell("-"));
     tr.appendChild(td(input(node.repeat, function (v) { node.repeat = v; }, { placeholder: "3 或 ref:字段名" })));
     tr.appendChild(td(input(node.desc, function (v) { node.desc = v; })));
+    tr.appendChild(disabledCell("-"));
 
     extraColumns.forEach(function (col) {
       tr.appendChild(td(input(node.extra[col], function (v) { node.extra[col] = v; })));

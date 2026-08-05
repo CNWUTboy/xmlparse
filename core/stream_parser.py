@@ -160,6 +160,7 @@ def _parse_field(field, data, ctx, type_defs):
         "raw_hex": raw_hex,
         "value": value,
         "desc": field.desc,
+        "visible": getattr(field, "visible", True),
     }
 
 

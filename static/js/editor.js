@@ -218,6 +218,33 @@ document.getElementById("export-btn").addEventListener("click", function () {
     .catch(function (e) { showAlert("导出失败: " + e.message); });
 });
 
+document.getElementById("excel-import-input").addEventListener("change", function (evt) {
+  var file = evt.target.files[0];
+  if (!file) return;
+  var formData = new FormData();
+  formData.append("file", file);
+  fetch("/api/parse-excel", { method: "POST", body: formData })
+    .then(function (resp) {
+      return resp.json().then(function (body) {
+        if (!resp.ok) throw new Error(body.error || "解析失败");
+        return body;
+      });
+    })
+    .then(function (body) {
+      if (state.body.length && !confirm("导入会替换当前 Body 里的所有字段，确认继续？")) return;
+      state.body = body.body || [];
+      var keySet = new Set(state.extraColumns);
+      collectExtraColumns(state.body, keySet);
+      state.extraColumns = Array.from(keySet);
+      fillMissingExtraKeys(state.header, state.extraColumns);
+      fillMissingExtraKeys(state.body, state.extraColumns);
+      rerender();
+      showAlert("已从 Excel 导入 " + state.body.length + " 个字段到 Body", "success");
+    })
+    .catch(function (e) { showAlert("Excel 导入失败: " + e.message); })
+    .then(function () { evt.target.value = ""; });
+});
+
 loadTypes()
   .then(function () {
     if (INITIAL_SLUG) {

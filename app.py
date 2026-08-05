@@ -4,6 +4,7 @@ import json
 from flask import Flask, jsonify, render_template, request, Response
 
 from core import storage, types_registry
+from core.excel_import import ExcelImportError, parse_excel_fields
 from core.model import ModelError, Protocol
 from core.stream_parser import StreamParseError, parse_stream
 import core.custom_types  # noqa: F401  (registers extra field types on import)
@@ -101,6 +102,18 @@ def api_parse_xml():
     except ModelError as e:
         return _error(str(e))
     return jsonify({"protocol": protocol.to_dict()})
+
+
+@app.route("/api/parse-excel", methods=["POST"])
+def api_parse_excel():
+    file = request.files.get("file")
+    if not file:
+        return _error("请上传 Excel 文件")
+    try:
+        fields = parse_excel_fields(file.read())
+    except ExcelImportError as e:
+        return _error(str(e))
+    return jsonify({"body": [f.to_dict() for f in fields]})
 
 
 @app.route("/api/export", methods=["POST"])

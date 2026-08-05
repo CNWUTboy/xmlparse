@@ -15,7 +15,7 @@ class ModelError(ValueError):
 class FieldNode(object):
     kind = "field"
 
-    def __init__(self, name, type, length, endian="", desc="", extra=None, unit=""):
+    def __init__(self, name, type, length, endian="", desc="", extra=None, unit="", visible=True):
         self.name = name
         self.type = type
         self.length = length
@@ -23,6 +23,7 @@ class FieldNode(object):
         self.endian = endian
         self.desc = desc
         self.extra = dict(extra) if extra else {}
+        self.visible = visible
         if self.unit not in VALID_UNITS:
             raise ModelError(
                 "字段 %s 的 unit 必须是 byte 或 bit，实际为 %r" % (name, self.unit)
@@ -37,6 +38,7 @@ class FieldNode(object):
             "unit": self.unit,
             "endian": self.endian,
             "desc": self.desc,
+            "visible": self.visible,
             "extra": dict(self.extra),
         }
         return d
@@ -59,6 +61,7 @@ class FieldNode(object):
             endian=d.get("endian") or "",
             desc=d.get("desc") or "",
             extra=d.get("extra") or {},
+            visible=bool(d.get("visible", True)),
         )
 
     def to_xml_element(self):
@@ -72,6 +75,8 @@ class FieldNode(object):
             el.set("endian", self.endian)
         if self.desc:
             el.set("desc", self.desc)
+        if not self.visible:
+            el.set("visible", "false")
         for k, v in self.extra.items():
             el.set(k, v)
         return el
@@ -94,9 +99,10 @@ class FieldNode(object):
         unit = attrib.pop("unit", "")
         endian = attrib.pop("endian", "")
         desc = attrib.pop("desc", "")
+        visible = attrib.pop("visible", "true").strip().lower() not in ("false", "0", "")
         return cls(
             name=name, type=type_, length=length, unit=unit,
-            endian=endian, desc=desc, extra=attrib,
+            endian=endian, desc=desc, extra=attrib, visible=visible,
         )
 
 

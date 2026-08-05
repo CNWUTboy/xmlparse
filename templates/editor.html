@@ -36,7 +36,14 @@
 </div>
 
 <div class="mb-4">
-  <div class="section-title mb-2">报文体 (Body)</div>
+  <div class="section-title mb-2 d-flex align-items-center">
+    报文体 (Body)
+    <label class="btn btn-sm btn-outline-primary ms-2 mb-0">
+      从 Excel 导入
+      <input type="file" id="excel-import-input" accept=".xlsx" hidden>
+    </label>
+    <span class="small-muted ms-2">每行一个字段，首行为列名（如 名称/类型/长度/单位/字节序/说明/展示），导入会替换整个 Body</span>
+  </div>
   <div id="body-section" class="table-responsive"></div>
 </div>
 

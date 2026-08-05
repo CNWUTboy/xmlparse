@@ -188,3 +188,20 @@ def test_field_negative_length_raises():
     proto = Protocol(name="p", body=[FieldNode("x", "int", -1)])
     with pytest.raises(StreamParseError):
         parse_stream(proto, b"\x01")
+
+
+def test_hidden_field_still_consumed_but_flagged_not_visible():
+    proto = Protocol(
+        name="p",
+        body=[
+            FieldNode("reserved", "int", 4, unit="bit", visible=False),
+            FieldNode("value", "int", 4, unit="bit"),
+        ],
+    )
+    result = parse_stream(proto, b"\xAB")
+    reserved, value = result["body"][0], result["body"][1]
+    assert reserved["visible"] is False
+    assert reserved["value"] == 0xA
+    assert value["visible"] is True
+    assert value["value"] == 0xB
+    assert result["consumed_bits"] == 8
