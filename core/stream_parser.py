@@ -46,7 +46,7 @@ def _parse_nodes(nodes, data, ctx, type_defs):
     return results
 
 
-def _resolve_field_type(field, type_defs):
+def resolve_field_type(field, type_defs):
     """Work out (base_type, bit_length, unit, endian) for a field.
 
     Priority for bit_length/unit: the field's own explicit `length` wins;
@@ -110,7 +110,7 @@ def _read_bits(data, bit_offset, bit_length, endian, field_name):
 
 
 def _parse_field(field, data, ctx, type_defs):
-    base_type, bit_length, unit, endian = _resolve_field_type(field, type_defs)
+    base_type, bit_length, unit, endian = resolve_field_type(field, type_defs)
     effective_field = copy.copy(field)
     effective_field.type = base_type
     effective_field.endian = endian

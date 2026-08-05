@@ -18,7 +18,7 @@ def register_type(name, bits=None, bit_decoder=None):
     """Register a byte-oriented decoder for `name`.
 
     bits: optional fixed bit width this type implies when a field omits
-    `length` (see stream_parser._resolve_field_type). Purely a default;
+    `length` (see stream_parser.resolve_field_type). Purely a default;
     a field can still override it with its own length/unit.
 
     bit_decoder: optional decoder used when the type is parsed as a

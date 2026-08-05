@@ -173,7 +173,7 @@ class TypeDef(object):
     """Config-level custom type: gives a type name a fixed bit width (and
     optionally a default endian) without touching Python code. Fields
     reference it by name via their `type` attribute; see
-    stream_parser._resolve_field_type for how it's applied."""
+    stream_parser.resolve_field_type for how it's applied."""
 
     def __init__(self, name, base, bits=None, endian="", desc=""):
         self.name = name

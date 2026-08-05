@@ -27,7 +27,7 @@ def _decode_nibble_flags(raw, field):
 
     `bits=4` means a field can just write type="nibble_flags" with no
     length/unit — length=4, unit=bit are filled in automatically (see
-    stream_parser._resolve_field_type). `bit_decoder` handles the normal
+    stream_parser.resolve_field_type). `bit_decoder` handles the normal
     bit-level case (non-byte-aligned 4-bit reads); this byte-oriented
     fallback only runs if the type is ever used at a byte-aligned length
     (e.g. two of these packed into one whole byte via unit=byte length=1).
