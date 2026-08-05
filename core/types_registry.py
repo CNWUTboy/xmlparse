@@ -202,7 +202,7 @@ def _decode_string(raw, field):
 
 def _encode_bcd(value_str, byte_length, field):
     s = (value_str or "").strip()
-    if len(s) != byte_length * 2 or not s.isdigit():
+    if len(s) != byte_length * 2 or not s.isdecimal():
         raise TypeDecodeError(
             "字段 %s 需要 %d 位 BCD 数字，实际为 %r" % (field.name, byte_length * 2, value_str)
         )
@@ -221,7 +221,7 @@ def _encode_bcd_bits(value_str, bit_length, field):
         )
     digit_count = bit_length // 4
     s = (value_str or "").strip()
-    if len(s) != digit_count or not s.isdigit():
+    if len(s) != digit_count or not s.isdecimal():
         raise TypeDecodeError(
             "字段 %s 需要 %d 位 BCD 数字，实际为 %r" % (field.name, digit_count, value_str)
         )

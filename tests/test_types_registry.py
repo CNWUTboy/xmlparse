@@ -208,6 +208,20 @@ def test_encode_bits_bcd():
     assert types_registry.encode_bits("bcd", "12", 8, field) == 0x12
 
 
+def test_encode_bcd_unicode_digit_superscript_raises():
+    field = _field(name="a", type="bcd", length=1)
+    # U+00B2 (superscript two) passes isdigit() but not isdecimal()
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode("bcd", "²2", 1, field)
+
+
+def test_encode_bits_bcd_unicode_digit_superscript_raises():
+    field = _field(name="a", type="bcd")
+    # U+00B2 (superscript two) passes isdigit() but not isdecimal()
+    with pytest.raises(TypeDecodeError):
+        types_registry.encode_bits("bcd", "²", 4, field)
+
+
 def test_encode_hex_valid():
     field = _field(name="a", type="hex", length=2)
     assert types_registry.encode("hex", "0ABC", 2, field) == b"\x0a\xbc"
