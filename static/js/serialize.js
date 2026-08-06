@@ -21,14 +21,9 @@ function hasGroup(nodes) {
   return nodes.some(function (n) { return n.kind === "group"; });
 }
 
-function formatLength(node) {
-  if (node.unit === "bit") return node.length + " 位";
-  return node.length + " 字节";
-}
-
 function buildFieldInputRow(node) {
   var tr = document.createElement("tr");
-  [node.name, node.type, formatLength(node), node.desc || ""].forEach(function (text) {
+  [node.name, node.label || "", node.type, node.unit || ""].forEach(function (text) {
     var td = document.createElement("td");
     td.textContent = text;
     tr.appendChild(td);
@@ -37,6 +32,7 @@ function buildFieldInputRow(node) {
   var input = document.createElement("input");
   input.className = "form-control form-control-sm";
   input.dataset.fieldName = node.name;
+  input.value = node.default == null ? "" : node.default;
   valueTd.appendChild(input);
   tr.appendChild(valueTd);
   return tr;
@@ -53,11 +49,11 @@ function renderFieldsTable(title, nodes) {
   var table = document.createElement("table");
   table.className = "table table-bordered table-sm tree-table";
   var thead = document.createElement("thead");
-  thead.innerHTML = "<tr><th>名称</th><th>类型</th><th>长度</th><th>说明</th><th>取值</th></tr>";
+  thead.innerHTML = "<tr><th>名称</th><th>字段名</th><th>类型</th><th>单位</th><th>取值</th></tr>";
   table.appendChild(thead);
   var tbody = document.createElement("tbody");
   nodes.forEach(function (node) {
-    if (node.kind === "field") tbody.appendChild(buildFieldInputRow(node));
+    if (node.kind === "field" && !node.skip_parse) tbody.appendChild(buildFieldInputRow(node));
   });
   table.appendChild(tbody);
   wrap.appendChild(table);
