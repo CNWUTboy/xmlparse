@@ -122,9 +122,7 @@ def parse_excel_fields(file_bytes):
                 if coerced is not None:
                     row_dict["scale"] = coerced
             elif key:
-                text = _cell_text(value)
-                if text:  # only add non-empty strings
-                    row_dict[key] = text
+                row_dict[key] = _cell_text(value)
             else:
                 header_name = extra_headers[col_idx] if col_idx < len(extra_headers) else None
                 if header_name:
