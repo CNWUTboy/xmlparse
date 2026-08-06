@@ -4,7 +4,10 @@ Each row represents one field; each column represents a field attribute.
 The header row's column names are matched (English key or Chinese label,
 case-insensitive) against the known Field attributes; any unrecognized
 column becomes a per-field custom attribute (same "extra" mechanism used
-by the XML <Field> extra attributes / editor's custom columns).
+by the XML <Field> extra attributes / editor's custom columns). The
+structured `desc` enum list is not supported via Excel import -- a
+"desc"/"描述" column, if present, becomes a custom attribute like any
+other unrecognized column.
 """
 import io
 
@@ -13,19 +16,23 @@ import openpyxl
 from core.model import FieldNode, ModelError
 
 _HEADER_ALIASES = {
-    "name": "name", "名称": "name", "字段名": "name", "字段名称": "name",
-    "type": "type", "类型": "type",
-    "length": "length", "长度": "length",
+    "label": "label", "字段名": "label", "字段中文名": "label",
+    "name": "name", "字段英文名": "name", "英文名": "name",
+    "type": "type", "类型": "type", "字段类型": "type",
+    "scale": "scale", "缩放比例": "scale", "缩放": "scale",
     "unit": "unit", "单位": "unit",
-    "endian": "endian", "字节序": "endian",
-    "desc": "desc", "说明": "desc", "描述": "desc",
-    "visible": "visible", "展示": "visible", "是否展示": "visible",
+    "exp": "exp",
+    "default": "default", "默认值": "default",
+    "skip_parse": "skip_parse", "不解析": "skip_parse", "不解析本字段": "skip_parse",
+    "hidden": "hidden", "不显示": "hidden", "不显示本字段": "hidden",
+    "endian": "endian", "大小端": "endian", "字节序": "endian",
 }
-
-_UNIT_ALIASES = {"字节": "byte", "位": "bit"}
 
 _TRUE_STRINGS = ("true", "1", "是", "yes", "y")
 _FALSE_STRINGS = ("false", "0", "否", "no", "n")
+
+_ENDIAN_BIG_STRINGS = ("1", "big", "大", "大端")
+_ENDIAN_LITTLE_STRINGS = ("0", "little", "小", "小端")
 
 
 class ExcelImportError(ValueError):
@@ -38,9 +45,9 @@ def _cell_text(value):
     return str(value).strip()
 
 
-def _coerce_visible(value):
+def _coerce_bool(value, default=False):
     if value is None or value == "":
-        return True
+        return default
     if isinstance(value, bool):
         return value
     text = str(value).strip().lower()
@@ -48,31 +55,31 @@ def _coerce_visible(value):
         return True
     if text in _FALSE_STRINGS:
         return False
-    return True
+    return default
 
 
-def _coerce_unit(value):
-    text = _cell_text(value)
-    return _UNIT_ALIASES.get(text, text)
-
-
-def _coerce_length(value, row_num):
+def _coerce_endian(value, row_num):
     if value is None or value == "":
+        return 1
+    text = str(value).strip().lower()
+    if text in _ENDIAN_BIG_STRINGS:
+        return 1
+    if text in _ENDIAN_LITTLE_STRINGS:
         return 0
+    raise ExcelImportError("第 %d 行的 endian/大小端 不是合法取值: %r" % (row_num, value))
+
+
+def _coerce_scale(value, row_num):
+    text = _cell_text(value)
+    if not text:
+        return None  # omit from dict to use default
     try:
-        return int(float(value))
+        return float(text)
     except (TypeError, ValueError):
-        raise ExcelImportError("第 %d 行的 length/长度 不是合法数字: %r" % (row_num, value))
+        raise ExcelImportError("第 %d 行的 scale/缩放比例 不是合法数字: %r" % (row_num, value))
 
 
 def parse_excel_fields(file_bytes):
-    """Parse an uploaded .xlsx file into a list of FieldNode (Body only).
-
-    Row 1 is treated as the header row. Returns [] if the sheet has no
-    data rows. Raises ExcelImportError for structural problems (missing
-    name column) and ModelError for a row that fails Field validation
-    (invalid unit, non-integer length, etc).
-    """
     try:
         workbook = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True, read_only=True)
     except Exception as e:
@@ -97,28 +104,34 @@ def parse_excel_fields(file_bytes):
             extra_headers.append(text or None)
 
     if "name" not in column_keys:
-        raise ExcelImportError("Excel 缺少 name/名称 列，无法识别字段名")
+        raise ExcelImportError("Excel 缺少 name/字段英文名 列，无法识别字段名")
 
     fields = []
     for row_idx, row in enumerate(rows[1:], start=2):
         row_dict = {"extra": {}}
         for col_idx, value in enumerate(row):
             key = column_keys[col_idx] if col_idx < len(column_keys) else None
-            if key == "unit":
-                row_dict["unit"] = _coerce_unit(value)
-            elif key == "length":
-                row_dict["length"] = _coerce_length(value, row_idx)
-            elif key == "visible":
-                row_dict["visible"] = _coerce_visible(value)
+            if key == "skip_parse":
+                row_dict["skip_parse"] = _coerce_bool(value, default=False)
+            elif key == "hidden":
+                row_dict["hidden"] = _coerce_bool(value, default=False)
+            elif key == "endian":
+                row_dict["endian"] = _coerce_endian(value, row_idx)
+            elif key == "scale":
+                coerced = _coerce_scale(value, row_idx)
+                if coerced is not None:
+                    row_dict["scale"] = coerced
             elif key:
-                row_dict[key] = _cell_text(value)
+                text = _cell_text(value)
+                if text:  # only add non-empty strings
+                    row_dict[key] = text
             else:
                 header_name = extra_headers[col_idx] if col_idx < len(extra_headers) else None
                 if header_name:
                     row_dict["extra"][header_name] = _cell_text(value)
 
         if not row_dict.get("name"):
-            continue  # blank/spacer row
+            continue
 
         try:
             fields.append(FieldNode.from_dict(row_dict))
