@@ -1,20 +1,16 @@
-var RESULT_COLUMNS = ["名称", "位偏移", "长度", "类型", "原始HEX", "解析值", "说明"];
-
-function formatLength(node) {
-  if (node.unit === "bit") return node.bit_length + " 位";
-  return node.length + " 字节";
-}
+var RESULT_COLUMNS = ["名称", "字段名", "位偏移", "位长度", "类型", "原始HEX", "解析值", "说明"];
 
 function fieldResultRow(node, level) {
   var tr = document.createElement("tr");
   var cells = [
     node.name,
+    node.label || "",
     node.bit_offset,
-    formatLength(node),
+    node.bit_length,
     node.type,
     node.raw_hex,
     node.value,
-    node.desc,
+    node.desc_text || "",
   ];
   cells.forEach(function (val, i) {
     var td = document.createElement("td");
@@ -32,9 +28,8 @@ function groupHeaderRow(node, level) {
   nameTd.style.paddingLeft = (level * 20) + "px";
   nameTd.textContent = node.name + " [分组 x" + node.repeat_count + "]";
   tr.appendChild(nameTd);
-  for (var i = 0; i < 4; i++) tr.appendChild(document.createElement("td"));
+  for (var i = 0; i < RESULT_COLUMNS.length - 2; i++) tr.appendChild(document.createElement("td"));
   var descTd = document.createElement("td");
-  tr.appendChild(document.createElement("td"));
   descTd.textContent = node.desc || "";
   tr.appendChild(descTd);
   return tr;
@@ -47,14 +42,14 @@ function instanceLabelRow(groupName, index, level) {
   td0.className = "small-muted";
   td0.textContent = groupName + "[" + index + "]";
   tr.appendChild(td0);
-  for (var i = 0; i < 6; i++) tr.appendChild(document.createElement("td"));
+  for (var i = 0; i < RESULT_COLUMNS.length - 1; i++) tr.appendChild(document.createElement("td"));
   return tr;
 }
 
 function buildResultRows(nodes, level, rows) {
   nodes.forEach(function (node) {
     if (node.kind === "field") {
-      if (node.visible !== false) rows.push(fieldResultRow(node, level));
+      if (!node.hidden) rows.push(fieldResultRow(node, level));
     } else {
       rows.push(groupHeaderRow(node, level));
       node.instances.forEach(function (instanceFields, i) {
