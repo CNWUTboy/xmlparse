@@ -139,10 +139,12 @@ def test_roundtrip_device_status_demo_config():
         "flags": "1", "typeId": "2", "connId": "3",
         "protoId": "100", "year": "2026", "month": "8", "day": "5",
         "hour": "12", "minute": "30", "second": "45", "ms": "500",
+        "testBit1": "1", "testBit2": "2", "testBit3": "5", "testBit4": "9",
+        "testUint24": "1193046",
     }
     result = serialize_stream(proto, values)
     data = bytes.fromhex(result["hex"])
-    assert len(data) == 22
+    assert len(data) == 27
     parsed = parse_stream(proto, data)
     header = {f["name"]: f["value"] for f in parsed["header"]}
     body = {f["name"]: f["value"] for f in parsed["body"]}
@@ -157,3 +159,8 @@ def test_roundtrip_device_status_demo_config():
     assert body["minute"] == 30
     assert body["second"] == 45
     assert body["ms"] == 500
+    assert body["testBit1"] == 1
+    assert body["testBit2"] == 2
+    assert body["testBit3"] == 5
+    assert body["testBit4"] == 9
+    assert body["testUint24"] == 1193046

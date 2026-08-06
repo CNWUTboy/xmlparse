@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Protocol name="设备状态上报" version="1.0" desc="示例：报文头 + 时间戳协议体">
+  <Types>
+    <TypeDef name="bit1" base="uint4" bits="1" desc="测试用：1位无符号"/>
+    <TypeDef name="bit2" base="uint4" bits="2" desc="测试用：2位无符号"/>
+    <TypeDef name="bit3" base="uint4" bits="3" desc="测试用：3位无符号"/>
+    <TypeDef name="bit4" base="uint4" bits="4" desc="测试用：4位无符号"/>
+    <TypeDef name="uint24" base="uint4" bits="24" desc="测试用：3字节无符号"/>
+  </Types>
   <Header>
     <Field name="flags" type="uint32" label="标志位"/>
     <Field name="typeId" type="uint32" label="类型标识"/>
@@ -14,5 +21,10 @@
     <Field name="minute" type="uint8" label="分"/>
     <Field name="second" type="uint8" label="秒"/>
     <Field name="ms" type="uint16" label="毫秒"/>
+    <Field name="testBit1" type="bit1" label="测试1位"/>
+    <Field name="testBit2" type="bit2" label="测试2位"/>
+    <Field name="testBit3" type="bit3" label="测试3位"/>
+    <Field name="testBit4" type="bit4" label="测试4位"/>
+    <Field name="testUint24" type="uint24" label="测试3字节"/>
   </Body>
 </Protocol>

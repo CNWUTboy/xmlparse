@@ -237,7 +237,11 @@ def test_device_status_demo_config_field_layout():
     assert [f.type for f in proto.header] == ["uint32", "uint32", "uint8"]
     assert [f.name for f in proto.body] == [
         "protoId", "year", "month", "day", "hour", "minute", "second", "ms",
+        "testBit1", "testBit2", "testBit3", "testBit4", "testUint24",
     ]
     assert [f.type for f in proto.body] == [
         "uint32", "uint16", "uint8", "uint8", "uint8", "uint8", "uint8", "uint16",
+        "bit1", "bit2", "bit3", "bit4", "uint24",
     ]
+    assert [t.name for t in proto.types] == ["bit1", "bit2", "bit3", "bit4", "uint24"]
+    assert [t.bits for t in proto.types] == [1, 2, 3, 4, 24]
