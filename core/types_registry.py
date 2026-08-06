@@ -277,3 +277,89 @@ def _encode_hex_bits(value_str, bit_length, field):
 @register_type("hex", encoder=_encode_hex, bit_encoder=_encode_hex_bits)
 def _decode_hex(raw, field):
     return raw.hex().upper()
+
+
+def _validate_endian(endian, field):
+    if endian not in ("big", "little"):
+        raise TypeDecodeError(
+            "字段 %s 的 endian 必须是 big 或 little，实际为 %r" % (field.name, endian)
+        )
+    return endian
+
+
+def _decode_unsigned_bits(value_int, bit_length, field):
+    return value_int
+
+
+def _decode_signed_bits(value_int, bit_length, field):
+    if value_int >= (1 << (bit_length - 1)):
+        value_int -= 1 << bit_length
+    return value_int
+
+
+def _encode_signed_bits(value_str, bit_length, field):
+    v = _parse_int_text(value_str, field)
+    limit = 1 << (bit_length - 1)
+    if v < -limit or v >= limit:
+        raise TypeDecodeError(
+            "字段 %s 取值 %d 超出 %d 位有符号整数范围 [%d, %d)"
+            % (field.name, v, bit_length, -limit, limit)
+        )
+    return v + (1 << bit_length) if v < 0 else v
+
+
+def _decode_unsigned_int(raw, field):
+    endian = _validate_endian(field.endian or "big", field)
+    return int.from_bytes(raw, endian, signed=False)
+
+
+def _decode_signed_int(raw, field):
+    endian = _validate_endian(field.endian or "big", field)
+    return int.from_bytes(raw, endian, signed=True)
+
+
+def _encode_int_signed(value_str, byte_length, field):
+    endian = _validate_endian(field.endian or "big", field)
+    v = _parse_int_text(value_str, field)
+    limit = 1 << (byte_length * 8 - 1)
+    if v < -limit or v >= limit:
+        raise TypeDecodeError(
+            "字段 %s 取值 %d 超出 %d 字节有符号整数可表示范围 [%d, %d)"
+            % (field.name, v, byte_length, -limit, limit)
+        )
+    return v.to_bytes(byte_length, endian, signed=True)
+
+
+@register_type("uint4", bits=4, bit_decoder=_decode_unsigned_bits, encoder=_encode_int, bit_encoder=_encode_int_bits)
+def _decode_uint4(raw, field):
+    return _decode_unsigned_int(raw, field)
+
+
+@register_type("uint8", bits=8, bit_decoder=_decode_unsigned_bits, encoder=_encode_int, bit_encoder=_encode_int_bits)
+def _decode_uint8(raw, field):
+    return _decode_unsigned_int(raw, field)
+
+
+@register_type("uint16", bits=16, bit_decoder=_decode_unsigned_bits, encoder=_encode_int, bit_encoder=_encode_int_bits)
+def _decode_uint16(raw, field):
+    return _decode_unsigned_int(raw, field)
+
+
+@register_type("uint32", bits=32, bit_decoder=_decode_unsigned_bits, encoder=_encode_int, bit_encoder=_encode_int_bits)
+def _decode_uint32(raw, field):
+    return _decode_unsigned_int(raw, field)
+
+
+@register_type("int8", bits=8, bit_decoder=_decode_signed_bits, encoder=_encode_int_signed, bit_encoder=_encode_signed_bits)
+def _decode_int8(raw, field):
+    return _decode_signed_int(raw, field)
+
+
+@register_type("int16", bits=16, bit_decoder=_decode_signed_bits, encoder=_encode_int_signed, bit_encoder=_encode_signed_bits)
+def _decode_int16(raw, field):
+    return _decode_signed_int(raw, field)
+
+
+@register_type("int32", bits=32, bit_decoder=_decode_signed_bits, encoder=_encode_int_signed, bit_encoder=_encode_signed_bits)
+def _decode_int32(raw, field):
+    return _decode_signed_int(raw, field)
