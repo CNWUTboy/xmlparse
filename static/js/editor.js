@@ -18,8 +18,16 @@ function fieldTypeOptions() {
 function rerender() {
   renderTypesTable();
   var typeOptions = fieldTypeOptions();
-  TreeTable.renderSection(headerContainer, state.header, state, rerender, typeOptions);
-  TreeTable.renderSection(bodyContainer, state.body, state, rerender, typeOptions);
+  TreeTable.renderSection(headerContainer, state.header, state.extraColumns, typeOptions, rerender, removeExtraColumn);
+  TreeTable.renderSection(bodyContainer, state.body, state.extraColumns, typeOptions, rerender, removeExtraColumn);
+}
+
+function removeExtraColumn(key) {
+  TreeTable.removeColumn(state.header, key);
+  TreeTable.removeColumn(state.body, key);
+  var idx = state.extraColumns.indexOf(key);
+  if (idx !== -1) state.extraColumns.splice(idx, 1);
+  rerender();
 }
 
 function typeDefInput(value, oninput, extraAttrs) {
@@ -120,8 +128,12 @@ document.getElementById("proto-desc").addEventListener("input", function (e) { s
 
 document.getElementById("add-column-btn").addEventListener("click", function () {
   var key = prompt("输入新列的属性名（建议使用英文/数字/下划线）：");
-  if (!key || !key.trim()) return;
-  TreeTable.addColumn(state, key.trim());
+  if (!key) return;
+  key = key.trim();
+  if (!key || state.extraColumns.indexOf(key) !== -1) return;
+  state.extraColumns.push(key);
+  TreeTable.addColumn(state.header, key);
+  TreeTable.addColumn(state.body, key);
   rerender();
 });
 

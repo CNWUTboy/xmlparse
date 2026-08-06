@@ -152,10 +152,33 @@ def _parse_int_text(value_str, field):
         raise TypeDecodeError("字段 %s 取值不是合法整数: %r" % (field.name, value_str))
 
 
+def _resolve_endian(field):
+    """Resolve field.endian to the "big"/"little" string expected by
+    int.from_bytes/to_bytes.
+
+    Real FieldNode instances always carry an int endian (1=big, 0=little
+    -- see core/model.py). For those, this applies the exact convention
+    used in core.stream_parser.resolve_field_type
+    (`"big" if field.endian else "little"`), so byte-level and bit-level
+    codecs agree on the same field's endianness. This replaces the old
+    `field.endian or "big"` fallback, which passed the int straight
+    through for endian=1 and silently collapsed endian=0 to "big" instead
+    of "little".
+
+    If field.endian is already a string (e.g. a lightweight field-like
+    object that isn't a real FieldNode), it is passed through unchanged
+    and validated by the caller -- this preserves the pre-existing,
+    string-based calling convention for anything that isn't the 11-attr
+    model.
+    """
+    endian = field.endian
+    if isinstance(endian, str):
+        return endian
+    return "big" if endian else "little"
+
+
 def _encode_int(value_str, byte_length, field):
-    endian = field.endian or "big"
-    if endian not in ("big", "little"):
-        raise TypeDecodeError("字段 %s 的 endian 必须是 big 或 little，实际为 %r" % (field.name, endian))
+    endian = _validate_endian(_resolve_endian(field), field)
     v = _parse_int_text(value_str, field)
     limit = 1 << (byte_length * 8)
     if v < 0 or v >= limit:
@@ -177,9 +200,7 @@ def _encode_int_bits(value_str, bit_length, field):
 
 @register_type("int", encoder=_encode_int, bit_encoder=_encode_int_bits)
 def _decode_int(raw, field):
-    endian = field.endian or "big"
-    if endian not in ("big", "little"):
-        raise TypeDecodeError("字段 %s 的 endian 必须是 big 或 little，实际为 %r" % (field.name, endian))
+    endian = _validate_endian(_resolve_endian(field), field)
     return int.from_bytes(raw, byteorder=endian, signed=False)
 
 
@@ -309,17 +330,17 @@ def _encode_signed_bits(value_str, bit_length, field):
 
 
 def _decode_unsigned_int(raw, field):
-    endian = _validate_endian(field.endian or "big", field)
+    endian = _validate_endian(_resolve_endian(field), field)
     return int.from_bytes(raw, endian, signed=False)
 
 
 def _decode_signed_int(raw, field):
-    endian = _validate_endian(field.endian or "big", field)
+    endian = _validate_endian(_resolve_endian(field), field)
     return int.from_bytes(raw, endian, signed=True)
 
 
 def _encode_int_signed(value_str, byte_length, field):
-    endian = _validate_endian(field.endian or "big", field)
+    endian = _validate_endian(_resolve_endian(field), field)
     v = _parse_int_text(value_str, field)
     limit = 1 << (byte_length * 8 - 1)
     if v < -limit or v >= limit:

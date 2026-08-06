@@ -327,9 +327,9 @@
     });
   }
 
-  function renderSection(container, nodes, extraColumns, typeOptions, onChange) {
+  function renderSection(container, nodes, extraColumns, typeOptions, onChange, onRemoveColumn) {
     function rerender() {
-      renderSection(container, nodes, extraColumns, typeOptions, onChange);
+      renderSection(container, nodes, extraColumns, typeOptions, onChange, onRemoveColumn);
       if (onChange) onChange();
     }
 
@@ -345,7 +345,15 @@
     });
     extraColumns.forEach(function (col) {
       var th = document.createElement("th");
-      th.textContent = col;
+      th.textContent = col + " ";
+      var delBtn = document.createElement("button");
+      delBtn.className = "btn btn-sm btn-outline-danger";
+      delBtn.textContent = "×";
+      delBtn.title = "删除该列";
+      delBtn.addEventListener("click", function () {
+        if (onRemoveColumn) onRemoveColumn(col);
+      });
+      th.appendChild(delBtn);
       headRow.appendChild(th);
     });
     headRow.appendChild(document.createElement("th"));
