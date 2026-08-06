@@ -227,3 +227,17 @@ def test_group_invalid_repeat_raises():
 def test_group_ref_repeat_with_empty_name_raises():
     with pytest.raises(ModelError):
         GroupNode.from_dict({"name": "g", "repeat": "ref:", "children": []})
+
+
+def test_device_status_demo_config_field_layout():
+    from core import storage
+
+    proto = storage.load_config("device_status_demo")
+    assert [f.name for f in proto.header] == ["flags", "typeId", "connId"]
+    assert [f.type for f in proto.header] == ["uint32", "uint32", "uint8"]
+    assert [f.name for f in proto.body] == [
+        "protoId", "year", "month", "day", "hour", "minute", "second", "ms",
+    ]
+    assert [f.type for f in proto.body] == [
+        "uint32", "uint16", "uint8", "uint8", "uint8", "uint8", "uint8", "uint16",
+    ]

@@ -11,7 +11,7 @@ def isolated_config_dir(tmp_path, monkeypatch):
 
 
 def _proto(name="demo"):
-    return Protocol(name=name, body=[FieldNode("a", "hex", 1)])
+    return Protocol(name=name, body=[FieldNode("a", "hex")])
 
 
 def test_save_new_config_generates_slug_from_name():

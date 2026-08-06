@@ -129,3 +129,31 @@ def test_scale_invalid_value_raises():
     proto = Protocol(name="p", body=[FieldNode("temp", "uint8", scale=0.5)])
     with pytest.raises(StreamSerializeError):
         serialize_stream(proto, {"temp": "not-a-number"})
+
+
+def test_roundtrip_device_status_demo_config():
+    from core import storage
+
+    proto = storage.load_config("device_status_demo")
+    values = {
+        "flags": "1", "typeId": "2", "connId": "3",
+        "protoId": "100", "year": "2026", "month": "8", "day": "5",
+        "hour": "12", "minute": "30", "second": "45", "ms": "500",
+    }
+    result = serialize_stream(proto, values)
+    data = bytes.fromhex(result["hex"])
+    assert len(data) == 22
+    parsed = parse_stream(proto, data)
+    header = {f["name"]: f["value"] for f in parsed["header"]}
+    body = {f["name"]: f["value"] for f in parsed["body"]}
+    assert header["flags"] == 1
+    assert header["typeId"] == 2
+    assert header["connId"] == 3
+    assert body["protoId"] == 100
+    assert body["year"] == 2026
+    assert body["month"] == 8
+    assert body["day"] == 5
+    assert body["hour"] == 12
+    assert body["minute"] == 30
+    assert body["second"] == 45
+    assert body["ms"] == 500
