@@ -1,4 +1,4 @@
-var TYPE_OPTIONS = ["int", "string", "bcd", "hex"];
+var TYPE_OPTIONS = ["uint4", "uint8", "uint16", "uint32", "int8", "int16", "int32", "int", "string", "hex", "bcd"];
 
 var state = {
   name: "", version: "", desc: "",
